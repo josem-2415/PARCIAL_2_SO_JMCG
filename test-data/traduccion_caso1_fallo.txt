@@ -1,0 +1,4 @@
+pageSize=1024
+frames=8
+pages=16
+virtualAddress=12000

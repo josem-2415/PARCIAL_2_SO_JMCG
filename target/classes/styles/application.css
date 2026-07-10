@@ -1,0 +1,55 @@
+.main-root {
+    -fx-background-color: linear-gradient(to bottom, #1f2933, #12181f);
+}
+
+.main-title {
+    -fx-font-size: 26px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #f5f7fa;
+}
+
+.main-subtitle {
+    -fx-font-size: 14px;
+    -fx-text-fill: #9aa5b1;
+}
+
+.menu-button {
+    -fx-background-color: #2f6fed;
+    -fx-text-fill: white;
+    -fx-font-size: 14px;
+    -fx-padding: 12 20 12 20;
+    -fx-background-radius: 6;
+    -fx-cursor: hand;
+}
+
+.menu-button:hover {
+    -fx-background-color: #4b83f0;
+}
+
+.menu-button-secondary {
+    -fx-background-color: #3e4c59;
+    -fx-text-fill: #f5f7fa;
+    -fx-font-size: 14px;
+    -fx-padding: 12 20 12 20;
+    -fx-background-radius: 6;
+    -fx-cursor: hand;
+}
+
+.menu-button-secondary:hover {
+    -fx-background-color: #52606d;
+}
+
+.section-title {
+    -fx-font-size: 16px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #1f2933;
+}
+
+.result-label {
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #12181f;
+    -fx-background-color: #e4f0ff;
+    -fx-padding: 10;
+    -fx-background-radius: 6;
+}

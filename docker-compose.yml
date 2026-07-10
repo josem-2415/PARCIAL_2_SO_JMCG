@@ -1,0 +1,16 @@
+services:
+  os-simulator:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: os-simulator:1.0.0
+    container_name: os-simulator
+    environment:
+      # DISPLAY must point to the host's X server. On Linux this is
+      # normally already set; see README.md for macOS/Windows setup.
+      - DISPLAY=${DISPLAY}
+    volumes:
+      # Forward the X11 socket so the JavaFX window can be rendered
+      # on the host's screen.
+      - /tmp/.X11-unix:/tmp/.X11-unix:rw
+    network_mode: host
