@@ -6,4 +6,11 @@ services:
     image: os-simulator:1.0.0
     container_name: os-simulator
     environment:
+      # host.docker.internal is a special DNS name that Docker Desktop
+      # for Windows resolves to the Windows host machine, where the
+      # VcXsrv X server is listening. ":0.0" = display 0, screen 0.
       - DISPLAY=host.docker.internal:0.0
+    # NOTE: no network_mode: host and no /tmp/.X11-unix volume here.
+    # Both are Linux-only mechanisms; on Windows the container reaches
+    # the X server over the regular Docker bridge network using the
+    # host.docker.internal DNS name instead.

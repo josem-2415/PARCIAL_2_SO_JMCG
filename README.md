@@ -43,6 +43,10 @@ En Windows/macOS se requiere un servidor X11 externo (VcXsrv o XQuartz)
 escuchando y la variable `DISPLAY` apuntando a la IP del host; ajuste
 `docker-compose.yml` según su configuración de red.
 
+> **¿Estás en Windows?** Sigue la guía paso a paso en [`WINDOWS.md`](WINDOWS.md),
+> que incluye la instalación de VcXsrv y el archivo `docker-compose.windows.yml`
+> ya preparado para esa configuración.
+
 Para detener y eliminar el contenedor:
 
 ```bash
@@ -53,18 +57,72 @@ docker compose down
 
 ```
 src/main/java/co/edu/os/simulator/
-  Main.java                     Punto de entrada JavaFX
+  Main.java                     Punto de entrada JavaFX (arranca SceneManager)
+  Launcher.java                 Punto de entrada real del JAR empaquetado
   model/translation/            Dominio del simulador de traducción
   model/replacement/            Dominio del simulador de reemplazo
   model/algorithm/               Algoritmos FIFO, LRU, OPT (Template Method)
-  controller/                    Controladores MVC
-  view/                          Ventanas JavaFX
+  controller/                    Controladores MVC (lógica de negocio)
+  view/                          Controladores FXML (fx:controller de cada pantalla)
+    navigation/
+      FxmlPath.java              Enum con la ruta, título y tamaño de cada FXML
+      SceneManager.java          Cambia la escena del Stage principal según un FxmlPath
   util/                          Carga de archivos y validación
-src/main/resources/styles/       Hoja de estilos CSS
+src/main/resources/
+  fxml/                          Diseño de cada ventana en FXML
+    MainView.fxml
+    AddressTranslationView.fxml
+    PageReplacementView.fxml
+  styles/application.css         Hoja de estilos compartida
 test-data/                       Archivos TXT de ejemplo
 docker/                          Recursos auxiliares de Docker
 REPORT.md                        Borrador del informe del proyecto
+WINDOWS.md                       Guía paso a paso para Docker en Windows
 ```
+
+### Navegación: `FxmlPath` + `SceneManager`
+
+La aplicación usa **una sola ventana** (`Stage`); cambiar de pantalla
+significa reemplazar la `Scene` que esa ventana muestra, no abrir
+ventanas nuevas.
+
+- **`FxmlPath`** (enum): es la única fuente de verdad sobre dónde vive
+  cada `.fxml`, qué título debe llevar la ventana y qué tamaño debe
+  tener la escena. Ningún otro archivo del proyecto escribe una ruta
+  `"/fxml/..."` a mano — todos usan una constante como
+  `FxmlPath.PAGE_REPLACEMENT`.
+- **`SceneManager`** (singleton, un solo objeto por ejecución): recibe
+  el `Stage` principal una vez en `Main.start(...)`, y expone
+  `switchTo(FxmlPath)`, que carga ese FXML, arma una `Scene` del tamaño
+  correcto, le aplica la hoja de estilos compartida y la pone en el
+  `Stage`. También expone `getPrimaryStage()` para que los controladores
+  puedan usarlo como ventana dueña de diálogos (`FileChooser`).
+- Cada controlador de vista (`MainView`, `AddressTranslationView`,
+  `PageReplacementView`) navega llamando a
+  `SceneManager.getInstance().switchTo(FxmlPath.ALGO)` desde el método
+  del botón correspondiente (`onAction` en el FXML), incluyendo un botón
+  "← Menú Principal" en los dos simuladores para volver.
+
+### Separación diseño/lógica (FXML)
+
+Cada pantalla está partida en dos archivos con responsabilidades
+distintas:
+
+- **`.fxml`** (en `src/main/resources/fxml/`): describe *qué se ve* —
+  controles, textos, disposición (`GridPane`, `VBox`, `HBox`), estilos,
+  y declara su controlador con `fx:controller`. No contiene ninguna
+  línea de lógica Java.
+- **Clase Java correspondiente en `view/`**: describe *qué pasa* — lee
+  los campos anotados con `@FXML`, valida, llama al controlador de
+  negocio (`AddressTranslationController` / `PageReplacementController`)
+  y actualiza la pantalla con el resultado. No construye ningún control
+  manualmente ni carga su propio FXML (eso ya lo hace `SceneManager`).
+
+La única excepción intencional es `PageReplacementView#buildResultTab`:
+el contenido de cada pestaña de resultados (tabla + estadísticas) se
+arma en Java porque depende de datos que solo existen después de
+ejecutar una simulación (número de marcos, algoritmo elegido), así que
+no se puede declarar de antemano en FXML.
 
 ## Formato de los archivos TXT de entrada
 

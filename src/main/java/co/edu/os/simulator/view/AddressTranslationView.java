@@ -6,137 +6,79 @@ import co.edu.os.simulator.model.translation.TranslationResult;
 import co.edu.os.simulator.model.translation.TranslationStep;
 import co.edu.os.simulator.util.InputValidator;
 import co.edu.os.simulator.util.ValidationException;
+import co.edu.os.simulator.view.navigation.FxmlPath;
+import co.edu.os.simulator.view.navigation.SceneManager;
+import javafx.beans.property.SimpleIntegerProperty;
+import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
-import javafx.geometry.Insets;
-import javafx.scene.Scene;
-import javafx.scene.control.*;
-import javafx.scene.control.cell.PropertyValueFactory;
-import javafx.scene.layout.*;
+import javafx.fxml.FXML;
+import javafx.scene.control.Alert;
+import javafx.scene.control.ButtonType;
+import javafx.scene.control.Label;
+import javafx.scene.control.TableColumn;
+import javafx.scene.control.TableView;
+import javafx.scene.control.TextField;
 import javafx.stage.FileChooser;
-import javafx.stage.Stage;
 
 import java.io.File;
 
 /**
- * Window for the address-translation simulator. Lets the user configure
- * the paging system (either by typing values or loading a TXT file),
- * inspect the generated page table, translate a virtual address and see
- * the full step-by-step breakdown of the translation.
+ * Controller for {@code /fxml/AddressTranslationView.fxml}. Declared as
+ * that file's {@code fx:controller}, so {@link javafx.fxml.FXMLLoader}
+ * instantiates it automatically whenever {@link SceneManager} switches
+ * to {@link FxmlPath#ADDRESS_TRANSLATION}.
+ *
+ * <p>Contains only behaviour: reading field values, calling
+ * {@link AddressTranslationController}, and pushing results back into
+ * the controls injected by {@link FXML}. All structure, layout and
+ * styling live exclusively in the FXML file; the only Java-side UI code
+ * left is the {@code cellValueFactory} wiring inside {@link #initialize()},
+ * because FXML cannot express Java lambdas.</p>
  */
 public final class AddressTranslationView {
 
     private final AddressTranslationController controller = new AddressTranslationController();
 
-    private final TextField pagesField = new TextField();
-    private final TextField framesField = new TextField();
-    private final TextField pageSizeField = new TextField();
-    private final TextField virtualAddressField = new TextField();
+    @FXML private TextField pagesField;
+    @FXML private TextField framesField;
+    @FXML private TextField pageSizeField;
+    @FXML private TextField virtualAddressField;
 
-    private final TableView<PageTableEntry> pageTableView = new TableView<>();
-    private final TableView<TranslationStep> stepsTableView = new TableView<>();
-    private final Label resultLabel = new Label();
+    @FXML private TableView<PageTableEntry> pageTableView;
+    @FXML private TableColumn<PageTableEntry, Number> pageColumn;
+    @FXML private TableColumn<PageTableEntry, String> frameColumn;
+    @FXML private TableColumn<PageTableEntry, String> validColumn;
 
-    public void show() {
-        Stage stage = new Stage();
-        stage.setTitle("Traducción de Direcciones Virtuales a Físicas");
+    @FXML private TableView<TranslationStep> stepsTableView;
+    @FXML private TableColumn<TranslationStep, Number> orderColumn;
+    @FXML private TableColumn<TranslationStep, String> titleColumn;
+    @FXML private TableColumn<TranslationStep, String> detailColumn;
 
-        Label header = new Label("Configuración de Memoria");
-        header.getStyleClass().add("section-title");
+    @FXML private Label resultLabel;
 
-        GridPane configGrid = buildConfigGrid();
+    /**
+     * Called automatically by {@link javafx.fxml.FXMLLoader} right
+     * after the FXML fields above have been injected. Only responsible
+     * for wiring the table columns to the model getters; this is the
+     * one piece of table configuration that genuinely cannot be
+     * expressed in FXML.
+     */
+    @FXML
+    private void initialize() {
+        pageColumn.setCellValueFactory(data ->
+                new SimpleIntegerProperty(data.getValue().getPageNumber()));
+        frameColumn.setCellValueFactory(data ->
+                new SimpleStringProperty(data.getValue().isValid()
+                        ? String.valueOf(data.getValue().getFrameNumber()) : "-"));
+        validColumn.setCellValueFactory(data ->
+                new SimpleStringProperty(data.getValue().isValid() ? "Cargada" : "No cargada"));
 
-        Button loadFileButton = new Button("Cargar archivo TXT");
-        loadFileButton.setOnAction(event -> loadFile(stage));
-
-        Button applyConfigButton = new Button("Aplicar Configuración");
-        applyConfigButton.setOnAction(event -> applyConfiguration());
-
-        HBox configButtons = new HBox(10, applyConfigButton, loadFileButton);
-
-        Label pageTableHeader = new Label("Tabla de Páginas");
-        pageTableHeader.getStyleClass().add("section-title");
-        configurePageTableColumns();
-        pageTableView.setPrefHeight(180);
-
-        Label translateHeader = new Label("Traducción de Dirección Virtual");
-        translateHeader.getStyleClass().add("section-title");
-
-        Label vaLabel = new Label("Dirección Virtual:");
-        Button translateButton = new Button("Traducir");
-        translateButton.setOnAction(event -> translateAddress());
-        HBox translateBox = new HBox(10, vaLabel, virtualAddressField, translateButton);
-
-        configureStepsTableColumns();
-        stepsTableView.setPrefHeight(180);
-
-        resultLabel.getStyleClass().add("result-label");
-        resultLabel.setWrapText(true);
-
-        VBox root = new VBox(14,
-                header, configGrid, configButtons,
-                pageTableHeader, pageTableView,
-                translateHeader, translateBox,
-                stepsTableView, resultLabel);
-        root.setPadding(new Insets(20));
-
-        ScrollPane scrollPane = new ScrollPane(root);
-        scrollPane.setFitToWidth(true);
-
-        Scene scene = new Scene(scrollPane, 720, 780);
-        scene.getStylesheets().add(getClass().getResource("/styles/application.css").toExternalForm());
-        stage.setScene(scene);
-        stage.show();
+        orderColumn.setCellValueFactory(data -> new SimpleIntegerProperty(data.getValue().getOrder()));
+        titleColumn.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().getTitle()));
+        detailColumn.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().getDetail()));
     }
 
-    private GridPane buildConfigGrid() {
-        GridPane grid = new GridPane();
-        grid.setHgap(10);
-        grid.setVgap(10);
-
-        grid.add(new Label("Número de páginas:"), 0, 0);
-        grid.add(pagesField, 1, 0);
-        grid.add(new Label("Número de marcos:"), 0, 1);
-        grid.add(framesField, 1, 1);
-        grid.add(new Label("Tamaño de página (bytes):"), 0, 2);
-        grid.add(pageSizeField, 1, 2);
-
-        pagesField.setPromptText("Ej: 16");
-        framesField.setPromptText("Ej: 8");
-        pageSizeField.setPromptText("Ej: 1024");
-        return grid;
-    }
-
-    private void configurePageTableColumns() {
-        TableColumn<PageTableEntry, Number> pageColumn = new TableColumn<>("Página");
-        pageColumn.setCellValueFactory(data -> new javafx.beans.property.SimpleIntegerProperty(data.getValue().getPageNumber()));
-
-        TableColumn<PageTableEntry, String> frameColumn = new TableColumn<>("Marco");
-        frameColumn.setCellValueFactory(data -> new javafx.beans.property.SimpleStringProperty(
-                data.getValue().isValid() ? String.valueOf(data.getValue().getFrameNumber()) : "-"));
-
-        TableColumn<PageTableEntry, String> validColumn = new TableColumn<>("Estado");
-        validColumn.setCellValueFactory(data -> new javafx.beans.property.SimpleStringProperty(
-                data.getValue().isValid() ? "Cargada" : "No cargada"));
-
-        pageTableView.getColumns().setAll(pageColumn, frameColumn, validColumn);
-    }
-
-    private void configureStepsTableColumns() {
-        TableColumn<TranslationStep, Number> orderColumn = new TableColumn<>("#");
-        orderColumn.setCellValueFactory(new PropertyValueFactory<>("order"));
-        orderColumn.setPrefWidth(40);
-
-        TableColumn<TranslationStep, String> titleColumn = new TableColumn<>("Paso");
-        titleColumn.setCellValueFactory(new PropertyValueFactory<>("title"));
-        titleColumn.setPrefWidth(200);
-
-        TableColumn<TranslationStep, String> detailColumn = new TableColumn<>("Detalle");
-        detailColumn.setCellValueFactory(new PropertyValueFactory<>("detail"));
-        detailColumn.setPrefWidth(440);
-
-        stepsTableView.getColumns().setAll(orderColumn, titleColumn, detailColumn);
-    }
-
+    @FXML
     private void applyConfiguration() {
         try {
             int pages = InputValidator.parsePositiveInt(pagesField.getText(), "Número de páginas");
@@ -150,11 +92,12 @@ public final class AddressTranslationView {
         }
     }
 
-    private void loadFile(Stage stage) {
+    @FXML
+    private void loadFile() {
         FileChooser chooser = new FileChooser();
         chooser.setTitle("Seleccionar archivo de configuración");
         chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Archivos de texto", "*.txt"));
-        File file = chooser.showOpenDialog(stage);
+        File file = chooser.showOpenDialog(SceneManager.getInstance().getPrimaryStage());
         if (file == null) {
             return;
         }
@@ -175,6 +118,7 @@ public final class AddressTranslationView {
         pageTableView.setItems(FXCollections.observableArrayList(controller.getPageTable().getEntries()));
     }
 
+    @FXML
     private void translateAddress() {
         try {
             if (!controller.isConfigured()) {
@@ -195,6 +139,11 @@ public final class AddressTranslationView {
         } catch (ValidationException exception) {
             showError(exception.getMessage());
         }
+    }
+
+    @FXML
+    private void goToMainMenu() {
+        SceneManager.getInstance().switchTo(FxmlPath.MAIN_MENU);
     }
 
     private void showError(String message) {

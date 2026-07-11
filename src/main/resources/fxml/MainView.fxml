@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.layout.VBox?>
+
+<!--
+    Layout of the main menu. All behaviour (button actions) lives in
+    the controller class co.edu.os.simulator.view.MainView, declared
+    below via fx:controller so that SceneManager's FXMLLoader.load()
+    can instantiate it automatically (no constructor arguments needed).
+-->
+<VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="co.edu.os.simulator.view.MainView"
+      alignment="CENTER" spacing="16" styleClass="main-root">
+    <padding>
+        <Insets top="40" right="40" bottom="40" left="40"/>
+    </padding>
+
+    <Label styleClass="main-title" text="Administración de Memoria"/>
+    <Label styleClass="main-subtitle" text="Simuladores de Sistemas Operativos"/>
+
+    <Button maxWidth="Infinity" styleClass="menu-button"
+            text="Traducción de Direcciones" onAction="#openTranslationSimulator"/>
+    <Button maxWidth="Infinity" styleClass="menu-button"
+            text="Reemplazo de Páginas" onAction="#openReplacementSimulator"/>
+    <Button maxWidth="Infinity" styleClass="menu-button-secondary"
+            text="Salir" onAction="#exitApplication"/>
+</VBox>

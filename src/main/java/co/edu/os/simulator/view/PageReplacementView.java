@@ -7,24 +7,40 @@ import co.edu.os.simulator.model.replacement.FrameState;
 import co.edu.os.simulator.model.replacement.SimulationResult;
 import co.edu.os.simulator.util.InputValidator;
 import co.edu.os.simulator.util.ValidationException;
+import co.edu.os.simulator.view.navigation.FxmlPath;
+import co.edu.os.simulator.view.navigation.SceneManager;
+import javafx.beans.property.SimpleIntegerProperty;
+import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
+import javafx.fxml.FXML;
 import javafx.geometry.Insets;
-import javafx.scene.Scene;
-import javafx.scene.control.*;
-import javafx.scene.layout.GridPane;
-import javafx.scene.layout.HBox;
+import javafx.scene.control.Alert;
+import javafx.scene.control.ButtonType;
+import javafx.scene.control.ChoiceBox;
+import javafx.scene.control.Label;
+import javafx.scene.control.Tab;
+import javafx.scene.control.TabPane;
+import javafx.scene.control.TableColumn;
+import javafx.scene.control.TableView;
+import javafx.scene.control.TextField;
 import javafx.scene.layout.VBox;
 import javafx.stage.FileChooser;
-import javafx.stage.Stage;
 
 import java.io.File;
 import java.util.List;
 
 /**
- * Window for the page-replacement simulator. Lets the user configure the
- * number of frames and the reference string (typed or loaded from a TXT
- * file), run a single algorithm (FIFO, LRU or OPT) or compare all three
- * side by side over the exact same input.
+ * Controller for {@code /fxml/PageReplacementView.fxml}. Declared as
+ * that file's {@code fx:controller}, so {@link javafx.fxml.FXMLLoader}
+ * instantiates it automatically whenever {@link SceneManager} switches
+ * to {@link FxmlPath#PAGE_REPLACEMENT}.
+ *
+ * <p>The static layout (fields, buttons, choice box) is entirely
+ * defined in the FXML file. The only UI construction left in Java is
+ * inside {@link #buildResultTab(SimulationResult)}, and that is
+ * unavoidable: the number of result tabs and table rows depends on the
+ * outcome of a simulation the user just ran, so it cannot be known
+ * ahead of time and declared statically in FXML.</p>
  */
 public final class PageReplacementView {
 
@@ -32,69 +48,28 @@ public final class PageReplacementView {
 
     private final PageReplacementController controller = new PageReplacementController();
 
-    private final TextField framesField = new TextField();
-    private final TextField referencesField = new TextField();
-    private final ChoiceBox<String> algorithmChoice = new ChoiceBox<>();
+    @FXML private TextField framesField;
+    @FXML private TextField referencesField;
+    @FXML private ChoiceBox<String> algorithmChoice;
+    @FXML private Label summaryLabel;
+    @FXML private TabPane resultsTabPane;
 
-    private final TabPane resultsTabPane = new TabPane();
-    private final Label summaryLabel = new Label();
-
-    public void show() {
-        Stage stage = new Stage();
-        stage.setTitle("Simulador de Reemplazo de Páginas");
-
-        Label header = new Label("Configuración");
-        header.getStyleClass().add("section-title");
-
-        GridPane configGrid = new GridPane();
-        configGrid.setHgap(10);
-        configGrid.setVgap(10);
-        configGrid.add(new Label("Número de marcos:"), 0, 0);
-        configGrid.add(framesField, 1, 0);
-        configGrid.add(new Label("Cadena de referencias:"), 0, 1);
-        configGrid.add(referencesField, 1, 1);
-        configGrid.add(new Label("Algoritmo:"), 0, 2);
-        configGrid.add(algorithmChoice, 1, 2);
-
-        framesField.setPromptText("Ej: 3");
-        referencesField.setPromptText("Ej: 7 0 1 2 0 3 0 4 2 3 0 3");
+    @FXML
+    private void initialize() {
         algorithmChoice.setItems(FXCollections.observableArrayList(
                 AlgorithmType.FIFO.getDisplayName(),
                 AlgorithmType.LRU.getDisplayName(),
                 AlgorithmType.OPT.getDisplayName(),
                 COMPARE_OPTION));
         algorithmChoice.getSelectionModel().selectFirst();
-
-        Button loadFileButton = new Button("Cargar archivo TXT");
-        loadFileButton.setOnAction(event -> loadFile(stage));
-
-        Button runButton = new Button("Ejecutar Simulación");
-        runButton.setOnAction(event -> runSimulation());
-
-        HBox actions = new HBox(10, runButton, loadFileButton);
-
-        summaryLabel.getStyleClass().add("result-label");
-        summaryLabel.setWrapText(true);
-
-        resultsTabPane.setPrefHeight(360);
-
-        VBox root = new VBox(14, header, configGrid, actions, summaryLabel, resultsTabPane);
-        root.setPadding(new Insets(20));
-
-        ScrollPane scrollPane = new ScrollPane(root);
-        scrollPane.setFitToWidth(true);
-
-        Scene scene = new Scene(scrollPane, 780, 620);
-        scene.getStylesheets().add(getClass().getResource("/styles/application.css").toExternalForm());
-        stage.setScene(scene);
-        stage.show();
     }
 
-    private void loadFile(Stage stage) {
+    @FXML
+    private void loadFile() {
         FileChooser chooser = new FileChooser();
         chooser.setTitle("Seleccionar archivo de referencias");
         chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Archivos de texto", "*.txt"));
-        File file = chooser.showOpenDialog(stage);
+        File file = chooser.showOpenDialog(SceneManager.getInstance().getPrimaryStage());
         if (file == null) {
             return;
         }
@@ -112,6 +87,7 @@ public final class PageReplacementView {
         }
     }
 
+    @FXML
     private void runSimulation() {
         try {
             int numberOfFrames = InputValidator.parsePositiveInt(framesField.getText(), "Número de marcos");
@@ -157,26 +133,32 @@ public final class PageReplacementView {
                 result.getReplacements(), result.getFaultPercentage());
     }
 
+    /**
+     * Builds one result tab (table + statistics) dynamically. This is
+     * intentionally not in FXML: the content depends on runtime data
+     * (the simulation result) that does not exist until the user clicks
+     * "Ejecutar Simulación".
+     */
     private Tab buildResultTab(SimulationResult result) {
         TableView<FrameState> table = new TableView<>();
 
         TableColumn<FrameState, Number> stepColumn = new TableColumn<>("#");
-        stepColumn.setCellValueFactory(data -> new javafx.beans.property.SimpleIntegerProperty(data.getValue().getStep()));
+        stepColumn.setCellValueFactory(data -> new SimpleIntegerProperty(data.getValue().getStep()));
         stepColumn.setPrefWidth(40);
 
         TableColumn<FrameState, Number> pageColumn = new TableColumn<>("Referencia");
-        pageColumn.setCellValueFactory(data -> new javafx.beans.property.SimpleIntegerProperty(data.getValue().getReferencedPage()));
+        pageColumn.setCellValueFactory(data -> new SimpleIntegerProperty(data.getValue().getReferencedPage()));
 
         TableColumn<FrameState, String> framesColumn = new TableColumn<>("Estado de los marcos");
-        framesColumn.setCellValueFactory(data -> new javafx.beans.property.SimpleStringProperty(formatFrames(data.getValue())));
+        framesColumn.setCellValueFactory(data -> new SimpleStringProperty(formatFrames(data.getValue())));
         framesColumn.setPrefWidth(260);
 
         TableColumn<FrameState, String> outcomeColumn = new TableColumn<>("Resultado");
-        outcomeColumn.setCellValueFactory(data -> new javafx.beans.property.SimpleStringProperty(
+        outcomeColumn.setCellValueFactory(data -> new SimpleStringProperty(
                 data.getValue().isHit() ? "HIT" : "FALLO"));
 
         TableColumn<FrameState, String> evictedColumn = new TableColumn<>("Página reemplazada");
-        evictedColumn.setCellValueFactory(data -> new javafx.beans.property.SimpleStringProperty(
+        evictedColumn.setCellValueFactory(data -> new SimpleStringProperty(
                 data.getValue().getEvictedPage() == null ? "-" : String.valueOf(data.getValue().getEvictedPage())));
 
         table.getColumns().setAll(stepColumn, pageColumn, framesColumn, outcomeColumn, evictedColumn);
@@ -202,6 +184,11 @@ public final class PageReplacementView {
             builder.append(value == -1 ? "_" : value).append(' ');
         }
         return builder.append(']').toString();
+    }
+
+    @FXML
+    private void goToMainMenu() {
+        SceneManager.getInstance().switchTo(FxmlPath.MAIN_MENU);
     }
 
     private void showError(String message) {
